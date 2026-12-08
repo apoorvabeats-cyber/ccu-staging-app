@@ -1,0 +1,93 @@
+# Builds the Critical Care Universe site from a pinned commit of the main repository, points it at the STAGING Supabase project,
+# and publishes it with GitHub Pages. Manual runs only. For tests; never the live site.
+#  - No site files live in this repository; they are assembled on the runner, so the premium files never enter this repository's history.
+#  - The staging project is fixed below (the publishable key is public by design). There is no input that can change it.
+#  - The build fails, and nothing is published, if the production project address appears anywhere in the output.
+#  - This version builds TRANSITION mode only (the public copies are still served, as on the live site). Strict mode is a separate change.
+name: Deploy staging site
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Commit of apoorvabeats-cyber/ARDS-INTERACTIVE-SIMULATOR to build (40 hex characters)"
+        required: true
+        default: "e1ce160e50916a97666e4618433c5f849122031f"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging-site
+  cancel-in-progress: false
+
+env:
+  MAIN_REPO: apoorvabeats-cyber/ARDS-INTERACTIVE-SIMULATOR
+  STAGING_URL: https://thxwbxibircmllyowvzl.supabase.co
+  STAGING_PUBLISHABLE_KEY: sb_publishable_GAKa380JdWuFoiv-uq1b2Q_ZtZdSuUZ
+  PRODUCTION_REF: ruuvtmdabnmutxxqgfkj
+  PRODUCTION_PUBLISHABLE_KEY: sb_publishable_b3oDmLr0eUArcP5rsGoexQ_RTVlLf_o
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the commit input
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          echo "$SOURCE_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "source_sha must be 40 hex characters"; exit 1; }
+
+      - name: Check out the main repository at that commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MAIN_REPO }}
+          ref: ${{ inputs.source_sha }}
+          path: src
+          persist-credentials: false
+
+      - name: Assemble the site without history or tooling
+        run: |
+          set -euo pipefail
+          mkdir site
+          tar -C src --exclude='./.git' --exclude='./.github' --exclude='./tests' --exclude='./supabase' --exclude='./scripts' --exclude='./node_modules' --exclude='./CNAME' -cf - . | tar -C site -xf -
+          test -f site/index.html
+          test -f site/critical-care-universe/auth/config.js
+          test ! -e site/.git
+          test ! -e site/CNAME
+
+      - name: Point the site at the staging project
+        run: |
+          set -euo pipefail
+          f=site/critical-care-universe/auth/config.js
+          sed -i "s#https://${PRODUCTION_REF}.supabase.co#${STAGING_URL}#; s#${PRODUCTION_PUBLISHABLE_KEY}#${STAGING_PUBLISHABLE_KEY}#" "$f"
+          grep -q "$STAGING_URL" "$f"
+          grep -q "$STAGING_PUBLISHABLE_KEY" "$f"
+
+      - name: Refuse to publish if anything still points at production
+        run: |
+          set -euo pipefail
+          if grep -rIl --exclude-dir=.git -e "$PRODUCTION_REF" -e "$PRODUCTION_PUBLISHABLE_KEY" site; then
+            echo "production project found in the staging build; nothing was published"; exit 1
+          fi
+          echo "no production reference in the build"
+          echo "files: $(find site -type f | wc -l), size: $(du -sh site | cut -f1)"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
