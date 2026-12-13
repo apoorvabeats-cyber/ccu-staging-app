@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           mkdir site
           tar -C src --exclude='./.git' --exclude='./.github' --exclude='./tests' --exclude='./supabase' --exclude='./scripts' --exclude='./node_modules' --exclude='./CNAME' -cf - . | tar -C site -xf -
-          test -f site/index.html
+          test -f site/404.html
           test -f site/critical-care-universe/auth/config.js
           test ! -e site/.git
           test ! -e site/CNAME
