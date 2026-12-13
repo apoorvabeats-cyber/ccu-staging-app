@@ -68,7 +68,7 @@ jobs:
           cp "$P/gateway.phase2.js" site/critical-care-universe/auth/gateway.js
           cp "$P/404.phase2.html" site/404.html
           M=site/critical-care-universe/auth/premium-manifest.json
-          grep -q '"mode": "transition"' "$M"
+          grep -q -E '"mode": "(transition|strict)"' "$M"
           sed -i 's/"mode": "transition"/"mode": "strict"/' "$M"
           grep -q '"mode": "strict"' "$M"
           cd site
