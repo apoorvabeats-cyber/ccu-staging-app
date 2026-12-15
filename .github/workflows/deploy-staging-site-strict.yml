@@ -3,7 +3,7 @@
 #  - No site files live in this repository; they are assembled on the runner, so the premium files never enter this repository's history.
 #  - The staging project is fixed below (the publishable key is public by design). There is no input that can change it.
 #  - The build fails, and nothing is published, if the production project address appears anywhere in the output.
-#  - This version builds STRICT mode: the phase 2 gateway files are put in place, the manifest is switched to strict, and every premium file is REMOVED from the published site, so a premium page can only come from the private staging bucket through the gateway.
+#  - This version builds STRICT mode: the current gateway stays in place (it already enforces strict), the manifest is switched to strict, and every premium file is REMOVED from the published site, so a premium page can only come from the private staging bucket through the gateway.
 #    Nothing in the main repository changes. To go back, run the plain "Deploy staging site" workflow (transition mode).
 name: Deploy staging site (strict)
 
@@ -60,14 +60,11 @@ jobs:
           test ! -e site/.git
           test ! -e site/CNAME
 
-      - name: Switch to strict mode (phase 2 gateway, premium files only in the private bucket)
+      - name: Switch to strict mode (premium files only in the private bucket)
         run: |
           set -euo pipefail
-          P=src/supabase/premium
-          test -f "$P/gateway-sw.phase2.js" && test -f "$P/gateway.phase2.js" && test -f "$P/404.phase2.html"
-          cp "$P/gateway-sw.phase2.js" site/ccu-gateway-sw.js
-          cp "$P/gateway.phase2.js" site/critical-care-universe/auth/gateway.js
-          cp "$P/404.phase2.html" site/404.html
+          # Keep the gateway, page script, and 404 that shipped with this commit.
+          # The phase 2 copies are an older snapshot and cannot open the pages.
           M=site/critical-care-universe/auth/premium-manifest.json
           grep -q -E '"mode": "(transition|strict)"' "$M"
           sed -i 's/"mode": "transition"/"mode": "strict"/' "$M"
