@@ -48,6 +48,7 @@ jobs:
           ref: ${{ inputs.source_sha }}
           path: src
           persist-credentials: false
+          token: ${{ secrets.ARDS_REPO_READ_TOKEN }}
 
       - name: Assemble the site without history or tooling
         run: |
